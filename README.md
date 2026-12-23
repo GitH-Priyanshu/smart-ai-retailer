@@ -1,6 +1,8 @@
-# magicpin AI Challenge — Vera Message Engine ("Vera Composer Bot")
+# Smart AI Retailer — Vera Composer Bot
 
-Deterministic, grounded message-composition engine for magicpin's merchant assistant **Vera**, built for high-conversion WhatsApp merchant and customer engagement across 5 categories (dentists, salons, restaurants, gyms, pharmacies).
+**magicpin AI Challenge · Solo build · 6-hour implementation**
+
+Deterministic, grounded message-composition engine for magicpin's merchant assistant **Vera**, designed to compose context-grounded WhatsApp messages for merchant and customer engagement across 5 categories (dentists, salons, restaurants, gyms, pharmacies).
 
 - **Production Endpoint (Railway):** `https://smart-ai-retailer-production.up.railway.app`
 - **GitHub Repository:** `https://github.com/GitH-Priyanshu/smart-ai-retailer`
@@ -13,42 +15,18 @@ Deterministic, grounded message-composition engine for magicpin's merchant assis
 The system implements a deterministic, multi-layered composition pipeline driven by a 4-context framework:
 `CategoryContext` + `MerchantContext` + `TriggerContext` + `CustomerContext` $\rightarrow$ `ComposedMessage`
 
-```
-  [Incoming Context: Category / Merchant / Trigger / Customer]
-                              │
-                              ▼
-                   ┌──────────────────────┐
-                   │ Atomic Context Store │  (In-memory, versioned, 409 conflict detection)
-                   └──────────┬───────────┘
-                              │
-          ┌───────────────────┴───────────────────┐
-          │                                       │
-  [POST /v1/tick]                         [POST /v1/reply]
-          │                                       │
-          │                               ┌───────▼───────┐
-          │                               │   Pre-Guards  │
-          │                               └───────┬───────┘
-          │                                       │ (Hostile regex -> end)
-          │                                       │ (Auto-reply counter -> wait/end)
-          │                                       │ (Intent detector -> mode="action")
-          │                                       │
-          └───────────────────┬───────────────────┘
-                              │
-                              ▼
-                  ┌───────────────────────┐
-                  │   Vera Composer LLM   │  (Kind-aware prompt, structured Pydantic schema)
-                  └───────────┬───────────┘
-                              │ (Fallback on timeout / failure)
-                              ▼
-                  ┌───────────────────────┐
-                  │      Post-Guards      │
-                  └───────────┬───────────┘
-                              │ 1. Grounding check (Zero fabrication of numbers/dates)
-                              │ 2. URL stripper (Preserves trailing punctuation)
-                              │ 3. Single-CTA scorer (Scores & drops duplicate asks)
-                              │ 4. Anti-repetition check (Deduplicates prior turns)
-                              ▼
-                  [Validated WhatsApp Action]
+```mermaid
+flowchart TD
+    C["Category + merchant + trigger + customer context"] --> S["Versioned context store"]
+    S --> T["POST /v1/tick"]
+    S --> R["POST /v1/reply"]
+    R --> PRE["Pre-guards: opt-out, auto-reply, intent"]
+    T --> LLM["Gemini composer + Pydantic schema"]
+    PRE --> LLM
+    LLM --> POST["Post-guards: numerical grounding, links, CTA, duplication"]
+    LLM -->|"Failure or timeout"| F["Deterministic context-based fallback"]
+    F --> POST
+    POST --> O["Validated WhatsApp message or action"]
 ```
 
 ### Key Components
